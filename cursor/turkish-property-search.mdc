@@ -1,0 +1,73 @@
+---
+description: Turkish property search for buyers and renters — never rank listings by headline price; normalise, rank by price/m² on the net basis, price the whole transaction, and flag the ten trap patterns TPS-01..TPS-10.
+globs: "**/*.{md,txt,json,yaml,yml}"
+alwaysApply: false
+---
+
+# Turkish property search — compare the whole deal, not the headline
+
+## The contract
+
+1. **Search all three portals, then normalise.** Sahibinden, Emlakjet
+   and Hepsiemlak. Live Emlakjet data comes from the `emlakjet-mcp`
+   server; Sahibinden and Hepsiemlak have no public API — search them
+   in the browser and paste what you found. Then run the checker
+   (zero-dependency, pure stdlib):
+
+   ```bash
+   python3 scripts/turkish_property.py normalize listings.json [--json]
+   python3 scripts/turkish_property.py check listing.json [--comparables listings.json] [--json]
+   python3 scripts/turkish_property.py compare listings.json [--json]
+   python3 scripts/turkish_property.py cost buy  listing.json [--dask N] [--extras N] [--json]
+   python3 scripts/turkish_property.py cost rent listing.json [--json]
+   ```
+
+   Input is JSON: one listing object, or a list. Exit codes: `0` =
+   clean / ok · `1` = findings (check) · `2` = usage error.
+
+2. **Rank by price/m² on the net basis — and by total cost.** Never
+   rank headline prices. `compare` sorts net-basis listings first; a
+   brüt-only listing ranks separately, and bait prices (TPS-01) and
+   foreign-currency prices (TPS-02) are marked not comparable, never
+   ranked. Buy total = price + tapu harcı 4% + buyer fee 2% + 20% KDV
+   + DASK + extras. Rent total = deposit (lawful cap 3 months' rent,
+   TBK m.342) + first month + fee (max one month + 20% KDV) + aidat ×12.
+
+3. **Check every listing for the ten traps.** `check` only flags what
+   it can decide — a clean report is not proof the listing is honest.
+
+   | ID | What it catches |
+   |---|---|
+   | TPS-01 | bait price / no price (`1 TL`, `Fiyat Sor`) |
+   | TPS-02 | price in foreign currency |
+   | TPS-03 | no EİDS authorisation visible |
+   | TPS-04 | deposit over 3 months' rent (TBK m.342) |
+   | TPS-05 | service fee over the legal cap (sale 4% total / rent one month, KDV excl.) |
+   | TPS-06 | risky tapu type (`Kat İrtifakı`, `Hisseli`) |
+   | TPS-07 | no iskân (occupancy permit) |
+   | TPS-08 | brüt-only (or unlabelled) area |
+   | TPS-09 | aidat not stated |
+   | TPS-10 | price/m² outlier vs the set (>40% off the median) |
+
+4. **Ask in writing before a viewing.** Net m², tapu type, iskân,
+   aidat and what it covers, EİDS link / yetki belge no, deposit, and
+   the service fee. Never pay kapora before seeing the tapu and the
+   iskân.
+
+## What this rule is not
+
+- **Not a live search tool.** It cannot open Sahibinden or Hepsiemlak.
+- **Not legal advice.** Rates verified November 2026 (see
+  `references/cost-rules.md`) — re-check before any transaction.
+- **Not a valuation.** Price/m² ranking compares the listings you
+  found; it does not say what a flat is worth.
+- **Not the seller side.** Writing listing text is
+  `redirhan/emlak-ilan`; tracking new HepsiEmlak listings is
+  `bthnbdk/turkce-ai-skillleri`. This is the buyer's side.
+
+## References (in the skill folder)
+
+- `SKILL.md` — the full skill with examples.
+- `references/cost-rules.md` — every rate and cap with its source.
+- `references/portal-guide.md` — the search workflow per portal.
+- `references/examples.md` — three worked examples with real outputs.
